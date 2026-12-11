@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#4338ca" />
+  <meta name="description" content="منصة المعلم الذكي - إدارة الحصص المباشرة عبر Zoom وGoogle Meet وكويزات Gemini للطلاب في مصر والسعودية وقطر" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="مُعلّمي" />
+  <title>مُعلّمي | منصة التدريس المباشر والاختبارات الذكية</title>
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="/icons/icon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- الشريط الجانبي للديسكتوب -->
+    <aside class="sidebar" id="sidebar">
+      <div class="brand">
+        <div class="brand-logo" aria-hidden="true">🎓</div>
+        <div>
+          <h1 class="brand-title">مُعلّمي</h1>
+          <p class="brand-sub" id="brandSubtitle">منصة المعلم الذكي</p>
+        </div>
+      </div>
+
+      <nav class="nav-list" id="desktopNav" aria-label="التنقل الرئيسي"></nav>
+
+      <div class="sidebar-footer">
+        <div class="sync-badge" id="syncStatusBadge">
+          <span class="dot"></span>
+          <span id="syncStatusText">الوضع المحلي التجريبي</span>
+        </div>
+        <button class="btn btn-outline btn-sm btn-full" id="installPwaBtn" hidden>
+          📲 تثبيت التطبيق على الجهاز
+        </button>
+      </div>
+    </aside>
+
+    <!-- المحتوى الرئيسي -->
+    <div class="main-area">
+      <header class="topbar">
+        <div class="topbar-right">
+          <div class="mobile-brand">
+            <span class="mobile-logo">🎓</span>
+            <strong>مُعلّمي</strong>
+          </div>
+          <div class="role-switcher" role="group" aria-label="تبديل العرض">
+            <button type="button" class="role-btn active" data-role="teacher" id="roleTeacherBtn">
+              👨‍🏫 لوحة المعلم
+            </button>
+            <button type="button" class="role-btn" data-role="student" id="roleStudentBtn">
+              🎒 واجهة الطالب
+            </button>
+          </div>
+        </div>
+
+        <div class="topbar-left">
+          <div class="student-preview-picker" id="studentPickerWrap" hidden>
+            <label for="activeStudentSelect" class="sr-only">اختر حساب الطالب للمعاينة</label>
+            <select id="activeStudentSelect" class="select-compact"></select>
+          </div>
+          <div class="timezone-pill" id="activeTimezonePill" title="التوقيت المعروض حالياً">
+            🕒 <span id="activeClockText">--:--</span>
+          </div>
+        </div>
+      </header>
+
+      <main class="content" id="mainContent"></main>
+    </div>
+  </div>
+
+  <!-- شريط التنقل السفلي للموبايل -->
+  <nav class="mobile-bottom-nav" id="mobileNav" aria-label="التنقل السريع"></nav>
+
+  <!-- نافذة منبثقة عامة -->
+  <div class="modal-backdrop" id="modalBackdrop" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+      <div class="modal-header">
+        <h3 id="modalTitle">عنوان</h3>
+        <button type="button" class="icon-close" id="modalCloseBtn" aria-label="إغلاق">✕</button>
+      </div>
+      <div class="modal-body" id="modalBody"></div>
+    </div>
+  </div>
+
+  <!-- إشعارات سريعة -->
+  <div class="toast-container" id="toastContainer" aria-live="polite"></div>
+
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>

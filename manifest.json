@@ -1,0 +1,19 @@
+{
+  "name": "مُعلّمي - منصة التدريس المباشر والاختبارات الذكية",
+  "short_name": "مُعلّمي",
+  "description": "إدارة الحصص المباشرة عبر Zoom وGoogle Meet وكويزات Gemini للطلاب في مصر والسعودية وقطر",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f4f6fb",
+  "theme_color": "#4338ca",
+  "icons": [
+    {
+      "src": "/icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
