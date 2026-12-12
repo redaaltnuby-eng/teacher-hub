@@ -8,6 +8,7 @@ $ErrorActionPreference = 'Stop'
 
 $Root = Split-Path -Parent $MyInvocation.MyCommand.Path
 $BaseUrl = "http://127.0.0.1:$Port/"
+$script:LocalTeacherToken = $null
 
 $MimeTypes = @{
   '.html' = 'text/html; charset=utf-8'
@@ -34,10 +35,15 @@ function Write-HttpResponse {
     [System.Net.Sockets.NetworkStream]$Stream,
     [int]$StatusCode,
     [string]$ContentType,
-    [byte[]]$BodyBytes
+    [byte[]]$BodyBytes,
+    [hashtable]$ExtraHeaders = @{}
   )
   $reason = if ($StatusText.ContainsKey($StatusCode)) { $StatusText[$StatusCode] } else { 'OK' }
-  $header = "HTTP/1.1 $StatusCode $reason`r`nContent-Type: $ContentType`r`nContent-Length: $($BodyBytes.Length)`r`nConnection: close`r`nCache-Control: no-cache`r`n`r`n"
+  $header = "HTTP/1.1 $StatusCode $reason`r`nContent-Type: $ContentType`r`nContent-Length: $($BodyBytes.Length)`r`nConnection: close`r`nCache-Control: no-cache`r`n"
+  foreach ($k in $ExtraHeaders.Keys) {
+    $header += "${k}: $($ExtraHeaders[$k])`r`n"
+  }
+  $header += "`r`n"
   $headerBytes = [System.Text.Encoding]::ASCII.GetBytes($header)
   $Stream.Write($headerBytes, 0, $headerBytes.Length)
   if ($BodyBytes.Length -gt 0) {
@@ -47,10 +53,10 @@ function Write-HttpResponse {
 }
 
 function Write-JsonResponse {
-  param($Stream, [int]$StatusCode, $Obj)
+  param($Stream, [int]$StatusCode, $Obj, [hashtable]$ExtraHeaders = @{})
   $json = ($Obj | ConvertTo-Json -Depth 10 -Compress)
   $bytes = [System.Text.Encoding]::UTF8.GetBytes($json)
-  Write-HttpResponse -Stream $Stream -StatusCode $StatusCode -ContentType 'application/json; charset=utf-8' -BodyBytes $bytes
+  Write-HttpResponse -Stream $Stream -StatusCode $StatusCode -ContentType 'application/json; charset=utf-8' -BodyBytes $bytes -ExtraHeaders $ExtraHeaders
 }
 
 function Read-HttpRequest {
@@ -127,7 +133,7 @@ function Invoke-LocalGeminiQuiz {
     if (-not $apiKey) {
       Write-JsonResponse -Stream $Stream -StatusCode 400 -Obj @{
         code  = 'MISSING_API_KEY'
-        error = 'مفتاح Gemini API غير مضبوط. أضفه في الإعدادات.'
+        error = 'مفتاح Gemini API غير مضبوط محلياً. أضفه في تبويب الإعدادات أو في متغير البيئة GEMINI_API_KEY.'
       }
       return
     }
@@ -217,6 +223,48 @@ try {
         Write-JsonResponse -Stream $stream -StatusCode 200 -Obj @{
           supabaseUrl     = if ($env:SUPABASE_URL) { $env:SUPABASE_URL } else { '' }
           supabaseAnonKey = if ($env:SUPABASE_ANON_KEY) { $env:SUPABASE_ANON_KEY } else { '' }
+          teacherWhatsapp = if ($env:TEACHER_WHATSAPP) { ($env:TEACHER_WHATSAPP -replace '\D', '') } else { '' }
+          quizApiReady    = [bool]$env:GEMINI_API_KEY
+        }
+        continue
+      }
+
+      if ($req.Path -eq '/api/login' -and $req.Method -eq 'GET') {
+        if (-not $env:TEACHER_PASSWORD) {
+          # تشغيل محلي بدون كلمة مرور: اللوحة مفتوحة على جهاز المعلم فقط
+          Write-JsonResponse -Stream $stream -StatusCode 200 -Obj @{ authenticated = $true; configured = $false }
+        } else {
+          $cookie = if ($req.Headers.ContainsKey('cookie')) { $req.Headers['cookie'] } else { '' }
+          $isAuthed = [bool]($script:LocalTeacherToken -and $cookie -match "th_teacher=$([regex]::Escape($script:LocalTeacherToken))")
+          Write-JsonResponse -Stream $stream -StatusCode 200 -Obj @{ authenticated = $isAuthed; configured = $true }
+        }
+        continue
+      }
+
+      if ($req.Path -eq '/api/login' -and $req.Method -eq 'POST') {
+        if (-not $env:TEACHER_PASSWORD) {
+          Write-JsonResponse -Stream $stream -StatusCode 503 -Obj @{
+            code  = 'TEACHER_PASSWORD_NOT_SET'
+            error = 'لم يتم ضبط كلمة مرور المعلم بعد. أضف متغير البيئة TEACHER_PASSWORD في إعدادات مشروع Vercel ثم أعد النشر (Redeploy).'
+          }
+          continue
+        }
+        $loginBody = if ($req.Body) { $req.Body | ConvertFrom-Json } else { [pscustomobject]@{} }
+        if ([string]$loginBody.password -eq $env:TEACHER_PASSWORD) {
+          $script:LocalTeacherToken = [guid]::NewGuid().ToString('N')
+          Write-JsonResponse -Stream $stream -StatusCode 200 -Obj @{ ok = $true } -ExtraHeaders @{
+            'Set-Cookie' = "th_teacher=$($script:LocalTeacherToken); Path=/; HttpOnly; SameSite=Lax; Max-Age=2592000"
+          }
+        } else {
+          Write-JsonResponse -Stream $stream -StatusCode 401 -Obj @{ error = 'كلمة المرور غير صحيحة.' }
+        }
+        continue
+      }
+
+      if ($req.Path -eq '/api/logout' -and $req.Method -eq 'POST') {
+        $script:LocalTeacherToken = $null
+        Write-JsonResponse -Stream $stream -StatusCode 200 -Obj @{ ok = $true } -ExtraHeaders @{
+          'Set-Cookie' = 'th_teacher=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0'
         }
         continue
       }
@@ -233,6 +281,14 @@ try {
       if (-not $fullPath.StartsWith($Root, [System.StringComparison]::OrdinalIgnoreCase)) {
         Write-HttpResponse -Stream $stream -StatusCode 403 -ContentType 'text/plain; charset=utf-8' -BodyBytes ([System.Text.Encoding]::UTF8.GetBytes('Forbidden'))
         continue
+      }
+
+      # روابط نظيفة مثل Vercel: /quiz يفتح quiz.html
+      if (-not [System.IO.Path]::HasExtension($relPath)) {
+        $htmlPath = "$fullPath.html"
+        if (Test-Path $htmlPath -PathType Leaf) {
+          $fullPath = $htmlPath
+        }
       }
 
       if (-not (Test-Path $fullPath -PathType Leaf)) {

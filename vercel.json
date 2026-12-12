@@ -1,6 +1,37 @@
 {
-  "cleanUrls": true,
-  "rewrites": [
-    { "source": "/api/(.*)", "destination": "/api/$1" }
-  ]
+    "cleanUrls": true,
+    "headers": [
+        {
+            "headers": [
+                {
+                    "key": "Cache-Control",
+                    "value": "no-store"
+                },
+                {
+                    "key": "X-Content-Type-Options",
+                    "value": "nosniff"
+                }
+            ],
+            "source": "/api/(.*)"
+        },
+        {
+            "headers": [
+                {
+                    "key": "X-Content-Type-Options",
+                    "value": "nosniff"
+                },
+                {
+                    "key": "Referrer-Policy",
+                    "value": "strict-origin-when-cross-origin"
+                }
+            ],
+            "source": "/(.*)"
+        }
+    ],
+    "rewrites": [
+        {
+            "destination": "/api/$1",
+            "source": "/api/(.*)"
+        }
+    ]
 }

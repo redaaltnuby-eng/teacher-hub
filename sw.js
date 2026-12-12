@@ -1,11 +1,13 @@
-const CACHE_NAME = 'teacher-hub-v3';
+const CACHE_NAME = 'teacher-hub-v4';
 const ASSETS = [
   '/',
   '/index.html',
+  '/quiz.html',
   '/styles.css',
   '/manifest.json',
   '/icons/icon.svg',
   '/js/app.js',
+  '/js/student-quiz.js',
   '/js/timezones.js',
   '/js/storage.js',
   '/js/quiz.js',
